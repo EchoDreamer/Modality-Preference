@@ -70,7 +70,7 @@ python pca.py
 
 ## Modality Preference Steering (MPS) — Table 1 Reproduction (`Qwen2.5-VL-7B-Instruct`)
 
-Standalone implementation of **Modality Preference Probing** and **Modality Preference Steering** from *"Evaluating and Steering Modality Preferences in Multi-modal LLMs"* for reproducing the `Qwen2.5-VL-7B-Instruct` result on **MC²** (Table 1).
+Standalone implementation of **Modality Preference Probing** and **Modality Preference Steering** from *"Evaluating and Steering Modality Preferences in Multi-modal LLMs"* for the results of `Qwen2.5-VL-7B-Instruct` on **MC²** (Table 1).
 
 ### Requirements
 
@@ -79,7 +79,6 @@ Standalone implementation of **Modality Preference Probing** and **Modality Pref
 - `transformers` (supporting `Qwen2_5_VLForConditionalGeneration`, e.g., `>=4.49.0`)
 - `qwen-vl-utils`
 - `h5py`, `tqdm`, `Pillow`
-- Optional (recommended, used in our experiments): `flash-attn` (`--attn-implementation flash_attention_2`; falls back automatically if unavailable)
 
 > **Note:** Steering is implemented via a standard PyTorch `register_forward_hook` on decoder layer `20` (0-indexed), so **no manual patch to `transformers` is needed**.
 
@@ -145,8 +144,6 @@ python mps_steer_qwen2_5_vl.py \
 | **Reproduced (NVIDIA A100-80GB)** | 69.6 | 68.0 | 84.4 | 50.8 | 83.2 | 57.2 | 55.2 | 41.2 | **63.7** |
 
 > Minor per-task fluctuations (±0.1% on overall average) across GPU architectures are expected under `bfloat16` / FlashAttention-2 inference.
-
-- *(Optional)* The same script also supports **Qwen2-VL-7B-Instruct (Vision↑)** by setting `--model-path /path/to/Qwen2-VL-7B-Instruct --steer-layer 21 --steer-direction steer_image` (expected $S_{\text{vision}}$ = **48.1%**).
 
 
 
