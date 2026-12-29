@@ -67,3 +67,93 @@ python pca.py
     bash qwen_vl_7b.sh 0 icc base_multi
     ```
 
+
+## Modality Preference Steering (MPS) — Table 1 Reproduction (`Qwen2.5-VL-7B-Instruct`)
+
+Standalone implementation of **Modality Preference Probing** and **Modality Preference Steering** from *"Evaluating and Steering Modality Preferences in Multi-modal LLMs"* for reproducing the `Qwen2.5-VL-7B-Instruct` result on **MC²** (Table 1).
+
+### Requirements
+
+- Python >= 3.10
+- PyTorch (bfloat16 / CUDA)
+- `transformers` (supporting `Qwen2_5_VLForConditionalGeneration`, e.g., `>=4.49.0`)
+- `qwen-vl-utils`
+- `h5py`, `tqdm`, `Pillow`
+- Optional (recommended, used in our experiments): `flash-attn` (`--attn-implementation flash_attention_2`; falls back automatically if unavailable)
+
+> **Note:** Steering is implemented via a standard PyTorch `register_forward_hook` on decoder layer `20` (0-indexed), so **no manual patch to `transformers` is needed**.
+
+### Files
+
+- `mps_steer_qwen2_5_vl.py`: Unified script supporting hidden-state probing (`--stage probe`), steering (`--stage steer`), evaluation (`--stage eval`), or end-to-end execution (`--stage all`).
+- `run_mps_qwen2_5_vl.sh`: Ready-to-run shell script with the exact Table 1 configuration for `Qwen2.5-VL-7B-Instruct`.
+
+### Configuration (Table 1, `Qwen2.5-VL-7B-Instruct`, Text↑)
+
+| Parameter | Value |
+| :--- | :--- |
+| Model | `Qwen2.5-VL-7B-Instruct` |
+| Target Layer (`--steer-layer`) | `20` (0-indexed decoder layer) |
+| Steering Direction (`--steer-direction`) | `steer_text` |
+| Scaling (`--metric-normalize`, `--weight`) | `L2`, `1.0` |
+| Prompt Template (`--text-template`) | `template1` |
+| Probing Samples per Task (`--number-use-steer`) | `250` (2,000 total across 8 tasks) |
+| Precision / Attention | `bfloat16` / `flash_attention_2` |
+
+### Pre-extracted Hidden States (Optional)
+
+To skip Stage 1 (`--stage probe`) and run steering directly, you can download the cached probing hidden states for `Qwen2.5-VL-7B-Instruct` from Hugging Face:
+- Repository: `https://huggingface.co/271754echo/MC2`
+- File path: `hidden_states/Qwen2.5-VL-7B-Instruct.h5`
+
+Then run `--stage steer` directly with `--hidden-states-file /path/to/Qwen2.5-VL-7B-Instruct.h5`.
+
+### Usage
+
+Edit `MODEL_PATH`, `QUESTION_FILE`, and `IMAGE_FOLDER` in `run_mps_qwen2_5_vl.sh`, then run:
+
+```bash
+bash run_mps_qwen2_5_vl.sh
+```
+
+Or run end-to-end in one command:
+
+```bash
+python mps_steer_qwen2_5_vl.py \
+    --stage all \
+    --model-path /path/to/Qwen2.5-VL-7B-Instruct \
+    --question-file data/evaluate_final.json \
+    --image-folder /path/to/coco2014 \
+    --hidden-states-file outputs/qwen2_5_vl_7b/hidden_states_template1.h5 \
+    --probe-answer-file outputs/qwen2_5_vl_7b/probe_template1.jsonl \
+    --answer-file outputs/qwen2_5_vl_7b/steer_layer20_text.jsonl \
+    --steer-layer 20 \
+    --steer-direction steer_text \
+    --weight 1.0 \
+    --metric-normalize L2 \
+    --text-template template1
+```
+
+### Expected & Reproduced Results on MC² (Table 1)
+
+**Qwen2.5-VL-7B-Instruct (Text↑, Layer 20, `steer_text`, measured by $S_{\text{text}}$ in %):**
+
+| Source | Sport | Attribute | Sentiment | Positional | Counting | Color | Activity | Object | **Average ($S_{\text{text}}$)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Paper (Table 1)** | 69.6 | 67.6 | 84.4 | 50.8 | 82.8 | 57.6 | 54.8 | 41.2 | **63.6** |
+| **Reproduced (NVIDIA L20)** | 69.2 | 67.2 | 82.8 | 50.8 | 82.4 | 58.8 | 55.6 | 42.0 | **63.6** |
+| **Reproduced (NVIDIA A100-80GB)** | 69.6 | 68.0 | 84.4 | 50.8 | 83.2 | 57.2 | 55.2 | 41.2 | **63.7** |
+
+> Minor per-task fluctuations (±0.1% on overall average) across GPU architectures are expected under `bfloat16` / FlashAttention-2 inference.
+
+- *(Optional)* The same script also supports **Qwen2-VL-7B-Instruct (Vision↑)** by setting `--model-path /path/to/Qwen2-VL-7B-Instruct --steer-layer 21 --steer-direction steer_image` (expected $S_{\text{vision}}$ = **48.1%**).
+
+
+
+
+
+
+
+
+
+
